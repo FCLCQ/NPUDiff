@@ -63,4 +63,4 @@ cd npudiff-training
 
 ## 许可
 
-本仓库中的原创源码与随附的模型权重采用 MIT License，见 [LICENSE](LICENSE)。Minecraft、Forge、Outlands、QNN、ONNX Runtime、PyTorch 及任何第三方内容仍受各自许可约束；本仓库不包含 Mojang 的反编译源码或游戏资源。
+本仓库中的原创源码与随附的模型权重采用 MIT License，见 [LICENSE](LICENSE)。Minecraft、Forge、Outlands、QNN、ONNX Runtime、PyTorch 及任何第三方内容仍受各自许可约束。
