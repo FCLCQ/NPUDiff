@@ -6,12 +6,13 @@ Outlands 1.12.2 的本机 NPU 地形生成模组、伴生 Android 服务，以�
 
 ## 当前实现
 
-- 64×64、base 16 的 flow-matching TinyUNetV3，156,129 参数，10 群系类别 one-hot + temperature / rainfall / baseHeight / heightVariation / canRain 共 15 通道条件。
+- 64×64、base 16 的 flow-matching TinyUNetV3，156,129 参数，10 群系类别 one-hot + temperature / rainfall / baseHeight / heightVariation / canRain 共 15 通道条件；群系类别直接由离线数据的群系 ID 推导，训练和生成使用同一套映射。
 - 高度图 4 方块一像素、覆盖 256×256 方块；相邻区域 64 方块边带混合；每 256×256 方块只请求一次 NPU。
 - 推理在手机端 QNN 2.53 HTP v75 上运行，训练在手机 CPU 上完成；ONNX 只含 Conv/ReLU/Concat/Resize。
-- 地形方块、矿石、植被、洞穴/峡谷、原版结构（村庄、神殿、女巫小屋、冰屋、矿井、要塞、海底神殿、府邸）都有实现。
+- 地形方块、矿脉（按原版量级的随机游走簇，绿宝石只在山地）、植被、洞穴/峡谷、原版结构（村庄、神殿、女巫小屋、冰屋、矿井、要塞、海底神殿、府邸）都有实现。
 - 装饰按要求限位在区块内，读取原版 `biome.decorator` 数量，避免跨区块装饰级联；原版结构生成器本身会加载相邻区块。
 - F3 调试界面显示 NPU 型号和本服务占用；不常驻显示，默认无需 root/ADB。
+- 训练/生成脚本改用相对路径和 `NPUD_OFFSCREEN_DIR` 环境变量；服务 HTP 架构可用 `NPUD_HTP_ARCH` 覆盖，默认 75。
 
 ## 仓库结构
 
