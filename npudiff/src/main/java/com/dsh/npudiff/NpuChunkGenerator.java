@@ -47,8 +47,7 @@ public final class NpuChunkGenerator implements IChunkGenerator {
     private static final int PIXEL_BLOCKS = 4;
     private static final int CELL_BLOCKS = PIXELS * PIXEL_BLOCKS;
     private static final int SEA_LEVEL = 63;
-    private static final float HEIGHT_BASE = 72f;
-    private static final float HEIGHT_AMP = 25f;
+    // 归一化参数在 assets/npudiff/heightmap.properties，与训练端共用（见 HeightMap）。
     private static final int STEPS = 16;
     private static final int STONE_LIMIT = 86;
     private static final int TREE_LIMIT = 84;
@@ -404,9 +403,8 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         float a = heights[z0 * PIXELS + x0] * (1 - tx) + heights[z0 * PIXELS + x1] * tx;
         float b = heights[z1 * PIXELS + x0] * (1 - tx) + heights[z1 * PIXELS + x1] * tx;
         float h = a * (1 - tz) + b * tz;
-        if (h > 1.25f) h = 1.25f;
-        if (h < -1.25f) h = -1.25f;
-        return HEIGHT_BASE + h * HEIGHT_AMP;
+        // 反解回高度；变换与平滑的顺序见 heightmap.properties 的注释。
+        return HeightMap.toHeight(h);
     }
 
     private static float[] smooth(float[] src) {
@@ -446,7 +444,9 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         float[] result = null;
         if (now >= retryAfter) {
             try {
-                result = smooth(NpuClient.request(seedFor(cellX, cellZ), STEPS, conditionsFor(cellX, cellZ)));
+                float[] raw = NpuClient.request(seedFor(cellX, cellZ), STEPS, conditionsFor(cellX, cellZ));
+                // 训练目标本身已经平滑过（dataset64.norm_heights），再平滑一次会多糊一层。
+                result = HeightMap.SMOOTH_OUTPUT > 0 ? smooth(raw) : raw;
             } catch (Throwable t) {
                 retryAfter = now + CACHE_TIME;
                 warn(t, now);

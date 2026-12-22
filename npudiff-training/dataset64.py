@@ -1,9 +1,10 @@
 import numpy as np
-BASE=72.0
-AMP=25.0
-H=64
-C=10
-OTHER=10
+from heightmap import forward as _forward, CFG
+BASE = CFG['base']
+AMP = CFG['amp']
+H = 64
+C = 10
+OTHER = 10
 
 def _smooth_one(h):
     k = np.array([1.0, 2.0, 1.0], dtype=np.float32)
@@ -16,10 +17,15 @@ def _smooth_one(h):
     return a
 
 def norm_heights(raw):
+    """离屏高度图 -> 归一化 v。
+
+    归一化参数来自 assets/npudiff/heightmap.properties（与模组生成端共用同一份），
+    所以这里换 transform 时不需要同步改 Java。
+    """
     raw = raw.astype(np.float32)
     out = np.empty_like(raw)
     for i in range(raw.shape[0]):
-        out[i] = np.clip((_smooth_one(raw[i]) - BASE) / AMP, -1.0, 1.0)
+        out[i] = _forward(_smooth_one(raw[i])).astype(np.float32)
     return out
 
 def one_hot_groups(g):

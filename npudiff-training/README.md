@@ -69,3 +69,54 @@ self-test ok: seed=42 steps=32 64x64 roundTripMs=12 range=[-1.093, 0.064] mean=-
 
 原版世界由 JDK 8 启动 `minecraft-1.12.2-server.jar` 生成出生点区域后退出；脚本和端口参数在
 `collect_vanilla.py` 中，每个并行任务要设置不同的 `SERVER_PORT`。
+
+## 高度归一化：白顶的修法
+
+`base=72 / amp=25` 的线性映射带 `clip`，原版离屏高度 26..179 里超过 97 的部分全被压到同一个
+归一化值，模型于是学出一片平台，山顶就变成"白顶"。参数现在放在
+`../npudiff/src/main/resources/assets/npudiff/heightmap.properties`，训练端（`heightmap.py`）和
+生成端（模组里的 `HeightMap`）读的是同一份文件，改参数不用再同步改 Java。
+
+| transform | 公式 | 特点 |
+|---|---|---|
+| `linear` | `v = clip((h-base)/amp, ±clip)` | 旧行为；高于 `base+amp` 全压平成平台（白顶） |
+| `tanh` | `v = tanh((h-base)/amp)` | 无平台，但主体分辨率下降约 25%，130 方块以上几乎不可分辨 |
+| `softknee` | 主体线性、尾部按 `tail_slope` 压缩 | **主体分辨率与旧行为完全一致，尾部单调不压平**（默认） |
+
+`softknee` 的主体段（`base±amp`）与旧行为逐点相同，平原/海岸的地形不会变；只有山体不再被压平。
+`tail_slope` 越小尾巴越粗、极端群系在 MSE 里的话语权越小（`max|v|` 越小）；`tail_slope=1.0`
+等于完全不压缩，`max|v|` 会涨到 4.7 左右，极端群系会主导 loss。
+
+在真实离屏数据上对比各方案：
+
+```bash
+NPUD_OFFSCREEN_DIR=/tmp/offscreen_out2 python3 check_heightmap.py
+```
+
+输出里的 `plateau%` 是高度信息被压没的像素比例，`res@60` 是主体分辨率（`linear` = 25 方块/v 单位），
+`rt_err` 是 forward→inverse 丢掉的高度（`linear` 会丢掉整段山）。
+
+改完参数必须**重新训练并重新导出**，否则生成端和训练端的映射对不上：
+
+```bash
+# 1) 训练（手机上约 39 分钟）
+NPUD_OFFSCREEN_DIR=/tmp/offscreen_out2 python3 train64_cond_fix.py
+# 2) 导出 ONNX
+python3 export_v3.py cond2_v3_ckpt_2000.pt model
+# 3) 覆盖伴生服务的 assets
+cp diff_terrain_v3.onnx ../npu-terrain-service/app/assets/diff_terrain.onnx
+# 4) 重建模组 jar（heightmap.properties 会打进 assets）
+cd ../npudiff && ./gradlew build
+```
+
+跨语言对拍（Java 生成端 vs Python 训练端）：
+
+```bash
+javac -d /tmp/hm -cp npudiff/src/main/resources \
+    npudiff/src/main/java/com/dsh/npudiff/HeightMap.java npudiff-training/HeightMapSelfTest.java
+java -cp /tmp/hm:npudiff/src/main/resources com.dsh.npudiff.HeightMapSelfTest > /tmp/hm.txt
+cd npudiff-training && python3 check_heightmap.py --java-out /tmp/hm.txt
+```
+
+生成端是否再平滑一次模型输出由 `smooth_output` 控制（0 = 与训练目标一致，推荐；1 = 旧行为，更糊）。
+
