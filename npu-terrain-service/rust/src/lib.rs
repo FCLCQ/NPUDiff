@@ -172,10 +172,18 @@ fn diffuse_impl(seed: u64, steps: usize, cond: &[f32]) -> Result<Vec<f32>, Strin
         .map_err(|_| "session mutex poisoned".to_string())?;
     let mut x = gaussian(seed);
     let dt = 1.0f32 / steps as f32;
+    // Heun 二阶：用 t 的斜率预测 x_pred，再用 t+dt 的斜率平均。
+    // 每一步两次模型评估；生成端把步数从 32 降到 16，总评估数不变。
     for s in 0..steps {
-        let v = run_step(&mut session, &x, &cond, s as f32 * dt)?;
+        let t = s as f32 * dt;
+        let v1 = run_step(&mut session, &x, cond, t)?;
+        let mut x_pred = x.clone();
         for i in 0..P {
-            x[i] += dt * v[i];
+            x_pred[i] += dt * v1[i];
+        }
+        let v2 = run_step(&mut session, &x_pred, cond, (s + 1) as f32 * dt)?;
+        for i in 0..P {
+            x[i] += 0.5f32 * dt * (v1[i] + v2[i]);
         }
     }
     Ok(x)

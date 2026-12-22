@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import android.system.Os;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -205,6 +206,20 @@ public final class NpuTerrainService extends Service {
                 byte[] buf = new byte[32768];
                 int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            // 非 SM8650 设备可在应用 files 目录放 htp_arch 文件（如 73），
+            // NativeDiffusion 初始化前写入环境变量；默认仍是 75。
+            try {
+                File archFile = new File(getFilesDir(), "htp_arch");
+                if (archFile.isFile()) {
+                    String arch = readSmall(archFile).trim();
+                    if (!arch.isEmpty()) {
+                        Os.setenv("NPUD_HTP_ARCH", arch, false);
+                        log(logFile, "htp_arch override=" + arch);
+                    }
+                }
+            } catch (Throwable t) {
+                log(logFile, "htp_arch config " + t);
             }
             String info = NativeDiffusion.init(getApplicationInfo().nativeLibraryDir,
                     model.getAbsolutePath());

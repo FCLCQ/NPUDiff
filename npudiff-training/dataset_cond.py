@@ -7,6 +7,7 @@ COND = 15
 C = 10
 FEATURES = 5
 RULE_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'offline', 'rules', 'biomes_1.12.2.csv')
+KNOWN_IDS = set()
 
 def load_table():
     table = np.zeros((5, 256), dtype=np.float32)
@@ -17,6 +18,7 @@ def load_table():
     table[4, :] = 1.0         # can rain
     for r in csv.DictReader(open(RULE_CSV)):
         i = int(r['id'])
+        KNOWN_IDS.add(i)
         table[0, i] = float(r['temperature']) / 2.0
         table[1, i] = float(r['rainfall'])
         table[2, i] = float(r['base_height'])
@@ -25,6 +27,8 @@ def load_table():
     return table
 
 TABLE = load_table()
+KNOWN = np.zeros(256, dtype=bool)
+# table coverage is checked against CSV ids below
 
 GROUP = np.full(256, 2, dtype=np.int64)
 for _ids, _g in [
@@ -62,4 +66,7 @@ def load_split(prefix):
     ids = np.load(prefix + '_ids.npy')
     # 用群系 ID 重新推出修正后的类别，不沿用旧数据里 160..169 全标成恶地的 groups。
     g = GROUP[ids.astype(np.int64)]
+    missing = sorted(set(int(v) for v in np.unique(ids)) - KNOWN_IDS)
+    if missing:
+        raise ValueError('biome ids missing from ' + RULE_CSV + ': ' + str(missing))
     return norm_heights(h), build_conditions(ids, g)

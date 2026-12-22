@@ -49,7 +49,7 @@ public final class NpuChunkGenerator implements IChunkGenerator {
     private static final int SEA_LEVEL = 63;
     private static final float HEIGHT_BASE = 72f;
     private static final float HEIGHT_AMP = 25f;
-    private static final int STEPS = 32;
+    private static final int STEPS = 16;
     private static final int STONE_LIMIT = 86;
     private static final int TREE_LIMIT = 84;
     private static final int CLIFF_DELTA = 3;
@@ -308,7 +308,7 @@ public final class NpuChunkGenerator implements IChunkGenerator {
                 int x = rand.nextInt(16);
                 int z = rand.nextInt(16);
                 int y = 4 + rand.nextInt(28);
-                placeVein(primer, rand, Blocks.EMERALD_ORE.getDefaultState(), x, y, z, 5, 4, 32);
+                placeVein(primer, rand, Blocks.EMERALD_ORE.getDefaultState(), x, y, z, 1, 4, 32);
             }
         }
     }

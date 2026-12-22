@@ -173,7 +173,7 @@ public final class MainActivity extends Activity {
         for (int attempt = 0; attempt < 60; attempt++) {
             try {
                 long t0 = System.nanoTime();
-                float[] h = request(42L, 32, selfTestConditions());
+                float[] h = request(42L, 16, selfTestConditions());
                 long ms = (System.nanoTime() - t0) / 1_000_000L;
                 float mn = Float.MAX_VALUE, mx = -Float.MAX_VALUE;
                 double sum = 0;
@@ -189,7 +189,7 @@ public final class MainActivity extends Activity {
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
                 }
                 append(String.format(Locale.US,
-                        "self-test ok: seed=42 steps=32 64x64 roundTripMs=%d range=[%.3f, %.3f] mean=%.3f",
+                        "self-test ok: seed=42 steps=16 64x64 roundTripMs=%d range=[%.3f, %.3f] mean=%.3f",
                         ms, mn, mx, sum / h.length));
                 append("preview saved: terrain_preview.png");
                 runOnUiThread(() -> preview.setImageBitmap(bmp));

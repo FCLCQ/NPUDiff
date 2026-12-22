@@ -42,7 +42,7 @@ public final class NpuCommand extends CommandBase {
                 cond[13 * p + i] = 0.1f;   // heightVariation / 0.5
                 cond[14 * p + i] = 1f;     // canRain
             }
-            float[] h = NpuClient.request(42L, 32, cond);
+            float[] h = NpuClient.request(42L, 16, cond);
             long ms = (System.nanoTime() - t0) / 1000000L;
             float min = Float.MAX_VALUE, max = -Float.MAX_VALUE;
             for (float v : h) {

@@ -9,8 +9,8 @@ Outlands 1.12.2 模组通过本机 TCP 调用它，所以 FCL 保持原版，用
 App 自测（应用内通过同一个 localhost 协议请求）：
 
 - `init OK session_ms=299.5 warmup_ms=1.2 backend=htp-v75`
-- 32 步、64×64（15 通道群系/气候条件）：服务端计算 14 ms，客户端往返 17 ms；测试条件为
-  左侧海洋、窄沙滩、右侧平原，输出范围 `[-1.173, 0.105]`，均值 `-0.437`
+- 16 步 Heun、64×64（15 通道群系/气候条件）：服务端计算 13 ms，客户端往返 17 ms；测试条件为
+  左侧海洋、窄沙滩、右侧平原，输出范围 `[-1.194, 0.113]`，均值 `-0.437`
 - 预览：`preview.png`
 
 服务端日志（`/sdcard/Android/data/com.dsh.npud/files/service.log`）：
@@ -85,7 +85,7 @@ int32 状态、int32 长度、UTF-8 文本（成功时状态为 0，文本为无
 ## 文件
 
 - `npu-terrain-service.apk`：伴生 APK（包名 `com.dsh.npud`，53 MB，已装到手机）
-- `rust/`：Rust JNI worker（ORT 1.29 load-dynamic + QNN 2.53 HTP v75，单会话缓存；64×64 输入与 15 通道条件；HTP 架构可用 `NPUD_HTP_ARCH` 覆盖，默认 75）
+- `rust/`：Rust JNI worker（ORT 1.29 load-dynamic + QNN 2.53 HTP v75，单会话缓存；64×64 输入与 15 通道条件；采样器为 Heun 二阶）；HTP 架构默认 75，非 SM8650 可在应用 files 目录放 `htp_arch` 文件（如 73）覆盖
 - `app/`：Android 前台服务、TCP 协议、自测与预览（Java）
 - `preview.png`、`app_result.txt`、`service.log`：本次真机验证输出
 - `build.sh`：一次构建（cargo + javac + d8 + aapt2 + zipalign + 签名）

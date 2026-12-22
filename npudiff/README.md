@@ -19,9 +19,9 @@
 - 结构使用原版 `MapGenVillage`、`MapGenScatteredFeature`、`MapGenMineshaft`、`MapGenStronghold`、`StructureOceanMonument`、`WoodlandMansion`：`generateChunk` 阶段建立本区块 structureMap，`populate` 阶段调用 `generateStructure` 写方块，村庄/神殿/女巫小屋/冰屋/矿井/要塞/海底神殿/府邸的间距、组件和跨区块拼装都交给原版；原版结构可能加载相邻区块，日志会出现 cascading 提示；
 - 不再调用 `Biome.decorate`，避免装饰写入相邻区块导致级联加载；装饰改为全部限位在区块内的手工树，按群系选择橡树/白桦/云杉/丛林/金合欢/深色橡树变种（原木与树叶 meta 变化，树冠 2/2/1/1 半径层，不使用 WorldGenTrees）、高草、蕨、花、蘑菇、南瓜、仙人掌、枯木、甘蔗和睡莲；树木、草、花、蘑菇、仙人掌、枯木、睡莲、甘蔗的数量直接读取原版 `biome.decorator` 的 `treesPerChunk`/`grassPerChunk` 等字段；仙人掌数量额外按 1/4 缩放并限每区块最多 2 棵，避免过密；树木之间检查 3 格内是否已有原木/树叶，避免紧贴成簇；每区块装饰随机数用 `mix64` 重新混合，避免相邻区块出现规则矩阵；装饰不再依赖“生成建筑”开关；
 - 已移除旧版 `populate` 里的跨区块装饰；如果日志仍出现 `cascading worldgen lag`，先确认游戏已重启并加载了新 jar。
-- 生成模型是 64×64、base 16、15 条件通道、156,129 参数的 `TinyUNetV3`，当前用离屏 3072 张数据 + 群系/气候条件训练的 `cond2_v3_ckpt_2000.pt` raw 权重，详见
+- 推理采样器是 Heun 二阶，步数 16；模型是 64×64、base 16、15 条件通道、156,129 参数的 `TinyUNetV3`，当前用离屏 3072 张数据 + 群系/气候条件训练的 `cond2_v3_ckpt_2000.pt` raw 权重，详见
   `../npudiff-training/README.md`；
-- 每个 256×256 区域只请求一次（服务端约 11 ms），结果缓存在生成器内；洞穴、峡谷和原版结构由模组侧生成，不向服务发送额外请求。
+- 每个 256×256 区域只请求一次（服务端约 12–14 ms，16 步 Heun 二阶采样）；结果缓存在生成器内；洞穴、峡谷和原版结构由模组侧生成，不向服务发送额外请求。
 
 服务未启动时，区块使用本地备用高度（小幅起伏），日志记录错误，并在游戏内聊天栏提示一次。请先打开手机上的
 `NPU 地形服务` 应用并保持通知存活，再进入世界。
