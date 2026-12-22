@@ -1,5 +1,6 @@
 import sys, time, os
-sys.path.insert(0, '/root/Documents/deepseek-harness/default-workspace/npudiff-training')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import numpy as np
 import torch
 from model_v3 import TinyUNetV3
@@ -8,9 +9,10 @@ from dataset_cond import load_split, COND
 torch.set_num_threads(8)
 torch.manual_seed(3)
 np.random.seed(3)
-OUT = '/root/Documents/deepseek-harness/default-workspace/npudiff-training'
-train_prefixes = [f'/tmp/offscreen_out2/w{i}' for i in range(4)]
-val_prefixes = ['/tmp/offscreen_out2/val']
+OUT = HERE
+OFF = os.environ.get('NPUD_OFFSCREEN_DIR', '/tmp/offscreen_out2')
+train_prefixes = [f'{OFF}/w{i}' for i in range(4)]
+val_prefixes = [f'{OFF}/val']
 tr_h, tr_c = load_split(train_prefixes[0])
 for p in train_prefixes[1:]:
     h, c = load_split(p); tr_h = np.concatenate([tr_h, h]); tr_c = np.concatenate([tr_c, c])

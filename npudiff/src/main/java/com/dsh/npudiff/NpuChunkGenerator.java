@@ -101,7 +101,16 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         // 原版洞穴和峡谷只改当前 ChunkPrimer，不写相邻区块，不会触发级联加载。
         caveGenerator.generate(world, chunkX, chunkZ, primer);
         ravineGenerator.generate(world, chunkX, chunkZ, primer);
-        placeOres(primer, baseX, baseZ);
+        boolean mountains = false;
+        for (Biome b : biomes) {
+            if (biomeGroup(Biome.getIdForBiome(b)) == 8) {
+                mountains = true;
+                break;
+            }
+        }
+        Random oreRand = new Random(mix64(worldSeed ^ ((long) chunkX * 341873128712L)
+                ^ ((long) chunkZ * 132897987541L) ^ 0x5DEECE66DL));
+        placeOres(primer, baseX, baseZ, mountains, oreRand);
         // 原版结构生成器先在 primer 阶段建立本区块的 structureMap。
         mineshaftGenerator.generate(world, chunkX, chunkZ, primer);
         villageGenerator.generate(world, chunkX, chunkZ, primer);
@@ -271,41 +280,64 @@ public final class NpuChunkGenerator implements IChunkGenerator {
     }
 
     /**
-     * 矿石放在洞穴/峡谷之后，只替换石头；统计六个面里接触空气的面数，
-     * 达到 3 个面的矿石不生成，1 到 2 个面的可以保留在洞穴壁上。
+     * 矿石放在洞穴/峡谷之后，用矿脉而不是逐格随机点。
+     * 每个区块大致按原版量级：煤 12 条×14、铁 15×9、金 2×9、红石 8×8、
+     * 钻石 1×8、青金石 1×7；绿宝石只在山地群系出现。矿脉中至少 3 个面接触
+     * 空气的矿块会跳过，洞穴壁可以保留 1~2 面接触空气的矿块。
      */
-    private static void placeOres(ChunkPrimer primer, int baseX, int baseZ) {
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                for (int y = 1; y < 80; y++) {
-                    if (primer.getBlockState(x, y, z).getBlock() != Blocks.STONE) continue;
-                    if (airFaces(primer, x, y, z) >= 3) continue;
-                    int h = hash(baseX + x, y, baseZ + z) & 0x7fffffff;
-                    int r = h % 100000;
-                    IBlockState ore = null;
-                    if (y < 16) {
-                        if (r < 2) ore = Blocks.DIAMOND_ORE.getDefaultState();
-                        else if (r < 10) ore = Blocks.REDSTONE_ORE.getDefaultState();
-                        else if (r < 13) ore = Blocks.LAPIS_ORE.getDefaultState();
-                    }
-                    if (ore == null && y < 32 && r >= 50 && r < 58) {
-                        ore = Blocks.GOLD_ORE.getDefaultState();
-                    }
-                    if (ore == null && y >= 32 && r >= 50 && r < 58) {
-                        ore = Blocks.GOLD_ORE.getDefaultState();
-                    }
-                    if (ore == null && r >= 100 && r < 130) {
-                        ore = Blocks.IRON_ORE.getDefaultState();
-                    }
-                    if (ore == null && r >= 200 && r < 260) {
-                        ore = Blocks.COAL_ORE.getDefaultState();
-                    }
-                    if (ore == null && r >= 300 && r < 302) {
-                        ore = Blocks.EMERALD_ORE.getDefaultState();
-                    }
-                    if (ore != null) primer.setBlockState(x, y, z, ore);
+    private static void placeOres(ChunkPrimer primer, int baseX, int baseZ, boolean mountains, Random rand) {
+        int[][] specs = {
+                {0, 12, 14, 0, 128, 0},   // coal
+                {1, 15, 9, 0, 64, 0},     // iron
+                {2, 2, 9, 0, 32, 0},      // gold
+                {3, 8, 8, 0, 16, 0},      // redstone
+                {4, 1, 8, 0, 16, 0},      // diamond
+                {5, 1, 7, 0, 32, 0}       // lapis
+        };
+        for (int[] spec : specs) {
+            IBlockState ore = oreState(spec[0]);
+            for (int i = 0; i < spec[1]; i++) {
+                int x = rand.nextInt(16);
+                int z = rand.nextInt(16);
+                int y = spec[3] + rand.nextInt(Math.max(1, spec[4] - spec[3]));
+                placeVein(primer, rand, ore, x, y, z, spec[2], spec[3], spec[4]);
+            }
+        }
+        if (mountains) {
+            for (int i = 0; i < 3; i++) {
+                int x = rand.nextInt(16);
+                int z = rand.nextInt(16);
+                int y = 4 + rand.nextInt(28);
+                placeVein(primer, rand, Blocks.EMERALD_ORE.getDefaultState(), x, y, z, 5, 4, 32);
+            }
+        }
+    }
+
+    private static IBlockState oreState(int kind) {
+        switch (kind) {
+            case 0: return Blocks.COAL_ORE.getDefaultState();
+            case 1: return Blocks.IRON_ORE.getDefaultState();
+            case 2: return Blocks.GOLD_ORE.getDefaultState();
+            case 3: return Blocks.REDSTONE_ORE.getDefaultState();
+            case 4: return Blocks.DIAMOND_ORE.getDefaultState();
+            case 5: return Blocks.LAPIS_ORE.getDefaultState();
+            default: return Blocks.COAL_ORE.getDefaultState();
+        }
+    }
+
+    private static void placeVein(ChunkPrimer primer, Random rand, IBlockState ore,
+                                  int x, int y, int z, int size, int minY, int maxY) {
+        int px = x, py = y, pz = z;
+        for (int i = 0; i < size; i++) {
+            if (px >= 0 && px < 16 && pz >= 0 && pz < 16 && py >= minY && py < maxY) {
+                if (primer.getBlockState(px, py, pz).getBlock() == Blocks.STONE
+                        && airFaces(primer, px, py, pz) < 3) {
+                    primer.setBlockState(px, py, pz, ore);
                 }
             }
+            px += rand.nextInt(3) - 1;
+            py += rand.nextInt(3) - 1;
+            pz += rand.nextInt(3) - 1;
         }
     }
 
@@ -444,7 +476,7 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         BlockPos reference = new BlockPos(0, 64, 0);
         for (int i = 0; i < p; i++) {
             Biome biome = biomes[i];
-            int group = biomeGroupForModel(Biome.getIdForBiome(biome));
+            int group = biomeGroup(Biome.getIdForBiome(biome));
             out[group * p + i] = 1f;
             out[10 * p + i] = biome.getTemperature(reference) / 2f;
             out[11 * p + i] = biome.getRainfall();
@@ -453,12 +485,6 @@ public final class NpuChunkGenerator implements IChunkGenerator {
             out[14 * p + i] = biome.canRain() ? 1f : 0f;
         }
         return out;
-    }
-
-    /** 当前线上模型的训练标签：160..169 在上一版离屏数据里统一标成了 7。 */
-    private static int biomeGroupForModel(int id) {
-        if (id >= 160 && id <= 169) return 7;
-        return biomeGroup(id);
     }
 
     private static int biomeGroup(int id) {

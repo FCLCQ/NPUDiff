@@ -37,6 +37,10 @@ fn open_env(lib_dir: &str) -> Result<Arc<Environment>, String> {
     Ok(ENV.get_or_init(|| Arc::new(env)).clone())
 }
 
+fn htp_arch() -> u32 {
+    std::env::var("NPUD_HTP_ARCH").ok().and_then(|v| v.parse().ok()).unwrap_or(75)
+}
+
 fn build_session(env: &Environment, lib_dir: &str, model_path: &str) -> Result<Session, String> {
     let backend_lib = format!("{lib_dir}/libQnnHtp.so");
     Session::builder(env)
@@ -45,7 +49,7 @@ fn build_session(env: &Environment, lib_dir: &str, model_path: &str) -> Result<S
         .map_err(|e| format!("opt: {e}"))?
         .with_execution_providers([QNN::default()
             .with_backend_path(&backend_lib)
-            .with_htp_arch(75)
+            .with_htp_arch(htp_arch())
             .with_performance_mode(PerformanceMode::Burst)
             .build()])
         .map_err(|e| format!("QNN EP: {e}"))?

@@ -1,5 +1,6 @@
 import sys, time, os
-sys.path.insert(0, '/root/Documents/deepseek-harness/default-workspace/npudiff-training')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import numpy as np
 import torch
 from model_v3 import TinyUNetV3
@@ -8,7 +9,7 @@ from dataset64 import load_split
 torch.set_num_threads(8)
 torch.manual_seed(1)
 np.random.seed(1)
-OUT = '/root/Documents/deepseek-harness/default-workspace/npudiff-training'
+OUT = HERE
 tr_h, tr_c = load_split(OUT + '/vanilla_data/vanilla64_train')
 te_h, te_c = load_split(OUT + '/vanilla_data/vanilla64_test')
 print('train', tr_h.shape, 'test', te_h.shape, 'cond', tr_c.shape, flush=True)

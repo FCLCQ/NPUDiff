@@ -1,5 +1,6 @@
 import sys, time, os, glob
-sys.path.insert(0, '/root/Documents/deepseek-harness/default-workspace/npudiff-training')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import numpy as np
 import torch
 from model_v3 import TinyUNetV3
@@ -8,7 +9,7 @@ from dataset64 import norm_heights, one_hot_groups
 torch.set_num_threads(8)
 torch.manual_seed(2)
 np.random.seed(2)
-OUT = '/root/Documents/deepseek-harness/default-workspace/npudiff-training'
+OUT = HERE
 
 def load(prefixes):
     hs = [np.load(p + '_heights.npy') for p in prefixes]
@@ -16,8 +17,9 @@ def load(prefixes):
     h = np.concatenate(hs, axis=0); g = np.concatenate(gs, axis=0)
     return norm_heights(h), one_hot_groups(g)
 
-train_prefixes = [f'/tmp/offscreen_out/w{i}' for i in range(4)]
-val_prefixes = ['/tmp/offscreen_out/val']
+OFF = os.environ.get('NPUD_OFFSCREEN_DIR', '/tmp/offscreen_out')
+train_prefixes = [f'{OFF}/w{i}' for i in range(4)]
+val_prefixes = [f'{OFF}/val']
 tr_h, tr_c = load(train_prefixes)
 te_h, te_c = load(val_prefixes)
 print('train', tr_h.shape, 'val', te_h.shape, 'cond', tr_c.shape, flush=True)
