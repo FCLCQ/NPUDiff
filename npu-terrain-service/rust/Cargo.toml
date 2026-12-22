@@ -1,0 +1,16 @@
+[package]
+name = "npud"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "npud"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "qnn", "api-23"] }
+
+[profile.release]
+opt-level = 2
+strip = true

@@ -1,0 +1,21 @@
+{
+  "modList": [
+    {
+      "modid": "${modid}",
+      "name": "${name}",
+      "version": "${version}",
+      "mcversion": "${mcversion}",
+      "description": "用本机 NPU 服务生成 Minecraft 1.12.2 地形。",
+      "authorList": ["FCLCQ"],
+      "credits": "",
+      "url": "",
+      "updateJSON": "",
+      "logoFile": "",
+      "modProperties": {}
+    }
+  ],
+  "jar": {
+    "schemaVersion": 1,
+    "license": "MIT"
+  }
+}

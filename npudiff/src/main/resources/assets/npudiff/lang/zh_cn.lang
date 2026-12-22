@@ -1,0 +1,2 @@
+generator.npudiff=NPU 扩散地形
+generator.npudiff.info=由本机 NPU 扩散服务生成地形。

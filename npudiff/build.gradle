@@ -1,0 +1,40 @@
+plugins {
+    id 'java'
+    id 'top.outlands.unimined' version '1.4.50'
+}
+
+group = 'com.dsh.npudiff'
+version = '0.1.0'
+base { archivesName = 'NPUDiff' }
+
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://maven.cleanroommc.com' }
+    mavenCentral()
+}
+
+unimined.minecraft {
+    version '1.12.2'
+    mappings { mcp 'stable', '39-1.12' }
+    outlands { loader property('outlands_loader_version') }
+    defaultRemapJar = true
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('mcmod.info') {
+        expand 'version': version, 'mcversion': '1.12.2', 'modid': 'npudiff', 'name': 'NPU Diffusion'
+    }
+}
+
+// 离屏数据生成器（npudiff-training/offline）用它拿到 Forge/MCP 运行 classpath。
+tasks.register('printRuntimeClasspath') {
+    doLast {
+        println sourceSets.main.runtimeClasspath.asPath
+    }
+}

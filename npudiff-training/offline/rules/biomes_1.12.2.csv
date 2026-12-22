@@ -1,0 +1,63 @@
+id,name,temperature,rainfall,base_height,height_variation,can_rain,group
+0,Ocean,0.500,0.500,-1.000,0.100,true,0
+1,Plains,0.800,0.400,0.125,0.050,true,2
+2,Desert,2.000,0.000,0.125,0.050,false,5
+3,Extreme Hills,0.200,0.300,1.000,0.500,true,8
+4,Forest,0.700,0.800,0.100,0.200,true,3
+5,Taiga,0.250,0.800,0.200,0.200,true,4
+6,Swampland,0.800,0.900,-0.200,0.100,true,9
+7,River,0.500,0.500,-0.500,0.000,true,0
+8,Hell,2.000,0.000,0.100,0.200,false,2
+9,The End,0.500,0.500,0.100,0.200,false,2
+10,FrozenOcean,0.000,0.500,-1.000,0.100,false,0
+11,FrozenRiver,0.000,0.500,-0.500,0.000,false,0
+12,Ice Plains,0.000,0.500,0.125,0.050,false,4
+13,Ice Mountains,0.000,0.500,0.450,0.300,false,4
+14,MushroomIsland,0.900,1.000,0.200,0.300,true,2
+15,MushroomIslandShore,0.900,1.000,0.000,0.025,true,2
+16,Beach,0.800,0.400,0.000,0.025,true,1
+17,DesertHills,2.000,0.000,0.450,0.300,false,5
+18,ForestHills,0.700,0.800,0.450,0.300,true,3
+19,TaigaHills,0.250,0.800,0.450,0.300,true,4
+20,Extreme Hills Edge,0.200,0.300,0.800,0.300,true,8
+21,Jungle,0.950,0.900,0.100,0.200,true,6
+22,JungleHills,0.950,0.900,0.450,0.300,true,6
+23,JungleEdge,0.950,0.800,0.100,0.200,true,6
+24,Deep Ocean,0.500,0.500,-1.800,0.100,true,0
+25,Stone Beach,0.200,0.300,0.100,0.800,true,1
+26,Cold Beach,0.050,0.300,0.000,0.025,false,1
+27,Birch Forest,0.600,0.600,0.100,0.200,true,3
+28,Birch Forest Hills,0.600,0.600,0.450,0.300,true,3
+29,Roofed Forest,0.700,0.800,0.100,0.200,true,3
+30,Cold Taiga,-0.500,0.400,0.200,0.200,false,4
+31,Cold Taiga Hills,-0.500,0.400,0.450,0.300,false,4
+32,Mega Taiga,0.300,0.800,0.200,0.200,true,4
+33,Mega Taiga Hills,0.300,0.800,0.450,0.300,true,4
+34,Extreme Hills+,0.200,0.300,1.000,0.500,true,8
+35,Savanna,1.200,0.000,0.125,0.050,false,5
+36,Savanna Plateau,1.000,0.000,1.500,0.025,false,5
+37,Mesa,2.000,0.000,0.100,0.200,false,7
+38,Mesa Plateau F,2.000,0.000,1.500,0.025,false,7
+39,Mesa Plateau,2.000,0.000,1.500,0.025,false,7
+127,The Void,0.500,0.500,0.100,0.200,false,2
+129,Sunflower Plains,0.800,0.400,0.125,0.050,true,2
+130,Desert M,2.000,0.000,0.225,0.250,false,5
+131,Extreme Hills M,0.200,0.300,1.000,0.500,true,8
+132,Flower Forest,0.700,0.800,0.100,0.400,true,3
+133,Taiga M,0.250,0.800,0.300,0.400,true,4
+134,Swampland M,0.800,0.900,-0.100,0.300,true,9
+140,Ice Plains Spikes,0.000,0.500,0.425,0.450,false,4
+149,Jungle M,0.950,0.900,0.200,0.400,true,6
+151,JungleEdge M,0.950,0.800,0.200,0.400,true,3
+155,Birch Forest M,0.600,0.600,0.200,0.400,true,4
+156,Birch Forest Hills M,0.600,0.600,0.550,0.500,true,4
+157,Roofed Forest M,0.700,0.800,0.200,0.400,true,4
+158,Cold Taiga M,-0.500,0.400,0.300,0.400,false,5
+160,Mega Spruce Taiga,0.250,0.800,0.200,0.200,true,4
+161,Redwood Taiga Hills M,0.250,0.800,0.200,0.200,true,4
+162,Extreme Hills+ M,0.200,0.300,1.000,0.500,true,8
+163,Savanna M,1.100,0.000,0.363,1.225,false,5
+164,Savanna Plateau M,1.000,0.000,1.050,1.213,false,5
+165,Mesa (Bryce),2.000,0.000,0.100,0.200,false,7
+166,Mesa Plateau F M,2.000,0.000,0.450,0.300,false,7
+167,Mesa Plateau M,2.000,0.000,0.450,0.300,false,7

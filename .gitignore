@@ -1,0 +1,22 @@
+# build output
+**/build/
+**/.gradle/
+**/__pycache__/
+*.class
+*.pyc
+
+# local artifacts and signing material
+*.apk
+*.idsig
+*.keystore
+*.jks
+app_result.txt
+service.log
+preview.png
+
+# large training artifacts
+*.npy
+*.pt
+*.log
+npudiff-training/vanilla_data/
+npudiff-training/offline/build/
