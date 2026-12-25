@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  mod-build:
+    name: mod-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build mod
+        working-directory: npudiff
+        run: ./gradlew build --no-daemon
+
+  heightmap-selftest:
+    name: heightmap-selftest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Cross-check Java and Python height mapping
+        if: hashFiles('npudiff-training/heightmap.py') != ''
+        run: |
+          python3 -m pip install --quiet numpy
+          javac -d /tmp/hm npudiff/src/main/java/com/dsh/npudiff/HeightMap.java npudiff-training/HeightMapSelfTest.java
+          java -cp "/tmp/hm:npudiff/src/main/resources" com.dsh.npudiff.HeightMapSelfTest > /tmp/hm.txt
+          cd npudiff-training
+          python3 check_heightmap.py --java-out /tmp/hm.txt
