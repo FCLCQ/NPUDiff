@@ -34,6 +34,7 @@ jobs:
       - name: Cross-check Java and Python height mapping
         if: hashFiles('npudiff-training/heightmap.py') != ''
         run: |
+          python3 -m pip install --quiet numpy
           javac -d /tmp/hm npudiff/src/main/java/com/dsh/npudiff/HeightMap.java npudiff-training/HeightMapSelfTest.java
           java -cp "/tmp/hm:npudiff/src/main/resources" com.dsh.npudiff.HeightMapSelfTest > /tmp/hm.txt
           cd npudiff-training
