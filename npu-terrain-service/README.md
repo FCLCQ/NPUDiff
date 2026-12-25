@@ -9,8 +9,8 @@ Outlands 1.12.2 模组通过本机 TCP 调用它，所以 FCL 保持原版，用
 App 自测（应用内通过同一个 localhost 协议请求）：
 
 - `init OK session_ms=299.5 warmup_ms=1.2 backend=htp-v75`
-- 16 步 Heun、64×64（15 通道群系/气候条件）：服务端计算 13 ms，客户端往返 17 ms；测试条件为
-  左侧海洋、窄沙滩、右侧平原，输出范围 `[-1.194, 0.113]`，均值 `-0.437`
+- 16 步 Heun、64×64（15 通道群系/气候条件，softknee 模型）：服务端计算 12 ms，客户端往返 16 ms；测试条件为
+  左侧海洋、窄沙滩、右侧平原，输出范围 `[-1.183, 0.080]`，均值 `-0.439`
 - 预览：`preview.png`
 
 服务端日志（`/sdcard/Android/data/com.dsh.npud/files/service.log`）：
@@ -96,4 +96,4 @@ int32 状态、int32 长度、UTF-8 文本（成功时状态为 0，文本为无
 - 服务保持运行依赖前台服务通知。HyperOS 的后台策略可能杀掉进程；服务返回 `START_STICKY`，被杀后会尝试重启，但模组连不上时要把错误显示给玩家。
 - 目前没有开机自启；也没有模组侧的“服务未启动”自动拉起。下一步的 Outlands 模组会补上连接失败提示与重试。
 - 默认监控不依赖 root；系统级频率/CDSP 活跃率仍是可选项，需要 root 与 debugfs。没有 root 时只能看到本服务自己的 NPU 推理统计。
-- 模型是 64×64、base 16、15 通道群系/气候条件的 tiny flow-matching UNet（156,129 参数），当前权重是离屏 3072 张数据训练的 `cond2_v3_ckpt_2000.pt` raw（群系标签已修正）；ONNX 输入 cond 形状为 `[1,15,64,64]`。
+- 模型是 64×64、base 16、15 通道群系/气候条件的 tiny flow-matching UNet（156,129 参数），当前权重是离屏 3072 张数据训练的 `cond3_v3_ckpt_2000.pt` raw（softknee 归一化、群系标签已修正）；ONNX 输入 cond 形状为 `[1,15,64,64]`。

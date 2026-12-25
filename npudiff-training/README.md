@@ -7,7 +7,7 @@
 ## 当前 64×64 模型
 
 - 当前服务模型：离屏生成器产出的 3072 张训练、128 张验证 64×64 高度图（192 个种子 × 4×4 区域，
-  验证 8 个种子 × 4×4 区域），带群系/气候条件，训练 2000 步，检查点 `cond2_v3_ckpt_2000.pt`；这一版修正了 160..169 的群系标签（旧版训练数据把它们统一标成恶地 7，新训练直接由离线数据的群系 ID 重新推导类别），生成端也使用同一套修正后的 `biomeGroup()`。
+  验证 8 个种子 × 4×4 区域），带群系/气候条件，训练 2000 步，检查点 `cond3_v3_ckpt_2000.pt`；这一版修正了 160..169 的群系标签（旧版训练数据把它们统一标成恶地 7，新训练直接由离线数据的群系 ID 重新推导类别），生成端也使用同一套修正后的 `biomeGroup()`。
 - 条件：15 通道 = 10 类群系 one-hot + temperature/2 + rainfall + baseHeight + heightVariation/0.5 +
   canRain（0/1）。群系类别由离线数据的群系 ID 用 `dataset_cond.GROUP` 重新推导，不再读旧 `groups`；CSV 缺 id 时 `load_split()` 直接抛错，不静默退化。群系类别为海洋/河流、沙滩、平原、森林、针叶林/雪地、沙漠/热带草原、丛林、恶地、
   山地、沼泽；未覆盖的群系按平原处理。环境特征的训练表来自 `offline/rules/biomes_1.12.2.csv`，
@@ -17,12 +17,12 @@
 - 模型：`model_v3.py` 的 `TinyUNetV3`，base 16、条件通道 15、64/32/16/8 四级 UNet，156,129 参数；
   输入 `inp`、`cond`、`t0..t3`，输出 `vel`。ONNX 只含 Conv/ReLU/Concat/Resize，HTP v75 可执行。
 - 训练：手机 CPU，batch 16，余弦学习率 1.5e-3 到 1e-4，EMA 0.995，2000 步约 39 分钟；
-  最后 50 步平均 loss 约 0.081，验证集 loss：raw 0.0684、EMA 0.0995；导出使用 **raw** 权重。
+  最后 50 步平均 loss 约 0.09，验证集 loss：raw 0.0930、EMA 0.0994；导出使用 **raw** 权重。
 - 导出：`diff_terrain_v3.onnx`（631 KB，`cond [1,15,64,64]`），已复制为伴生 APK 的
   `assets/diff_terrain.onnx`。旧的服务端数据模型 `v3_ckpt_1600.pt` 和离屏 cond10 模型保留。
 - 离屏数据原始高度约 26..179、均值约 60；超过 97 的高度按现有 `base=72, amp=25` 裁剪，离屏模型
   比服务端数据模型更容易出现高山白顶。
-- 已知欠账：高度归一化仍是 `clip((h-72)/25,-1,1)`，97 以上被压平；`tanh` 可逆压缩需要重新训练并同步生成端 `atanh` 映射。
+- 高度归一化已改为 `softknee`（`base=72, amp=25, knee=1, tail_slope=0.35`），目标由 `dataset64.norm_heights` 调用 `heightmap.forward`；生成端不再额外平滑（`smooth_output=0`）。
 - 没有把原版高度场作为条件：那需要在游戏运行时再跑一遍原版生成器，CPU 开销会重新回到原版水平，
   本质变成“原版基底 + NPU 细化”。当前只补了群系/气候条件和随机种子。
 
@@ -42,7 +42,7 @@ self-test ok: seed=42 steps=32 64x64 roundTripMs=12 range=[-1.093, 0.064] mean=-
 - `export_v3.py`：导出 ONNX；`eval_v3.py`：raw/EMA 测试与样例；
 - `vanilla_data/vanilla64_*`：64×64 训练/测试高度与类别；
 - `v3_ckpt_1600.pt` / `off_v3_ckpt_2400.pt`：服务端数据与旧离屏实验检查点；
-- `cond2_v3_ckpt_2000.pt`：当前服务检查点（修正群系标签）；`cond_v3_ckpt_2000.pt`：上一版条件模型；
+- `cond3_v3_ckpt_2000.pt`：当前服务检查点（softknee 归一化 + 修正群系标签）；`cond2_v3_ckpt_2000.pt`：上一版线性归一化检查点；`cond_v3_ckpt_2000.pt`：上一版条件模型；
 - 旧的 32×32 脚本与数据（`train_vanilla.py`、`vanilla_train.npy` 等）保留用于对比。
 
 ## 离屏数据生成器
@@ -55,7 +55,7 @@ self-test ok: seed=42 steps=32 64x64 roundTripMs=12 range=[-1.093, 0.064] mean=-
 - `offline/offline_to_npy.py`：`NPG2` 二进制转 npy（高度、群系类别、群系 ID）；
 - `offline/rules/biomes_1.12.2.csv`、`offline/rules/worldgen_rules_1.12.2.md`：群系参数与生成规则参考。
 
-当前 64×64 服务模型是带 15 通道群系/气候条件的 `cond2_v3_ckpt_2000.pt` raw。
+当前 64×64 服务模型是带 15 通道群系/气候条件的 `cond3_v3_ckpt_2000.pt` raw，生成端与训练端共用 `heightmap.properties` 的 softknee 归一化。
 
 8 方块/像素、512 方块区域的尺度测试已经撤回；生成器回到 4 方块/像素、256 方块区域和 1 次平滑，与当前模型训练尺度一致。
 
