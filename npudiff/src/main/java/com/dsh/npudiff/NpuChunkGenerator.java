@@ -403,8 +403,8 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         float a = heights[z0 * PIXELS + x0] * (1 - tx) + heights[z0 * PIXELS + x1] * tx;
         float b = heights[z1 * PIXELS + x0] * (1 - tx) + heights[z1 * PIXELS + x1] * tx;
         float h = a * (1 - tz) + b * tz;
-        // 反解回高度；变换与平滑的顺序见 heightmap.properties 的注释。
-        return HeightMap.toHeight(h);
+        // 服务端已经在采样图里完成 softknee 反解，这里拿到的是方块高度。
+        return h;
     }
 
     private static float[] smooth(float[] src) {
@@ -466,9 +466,9 @@ public final class NpuChunkGenerator implements IChunkGenerator {
      * 0..9 群系类别 one-hot；10 temperature/2；11 rainfall；12 baseHeight；
      * 13 heightVariation/0.5；14 canRain。温度取固定参考点，训练表也按同一点导出。
      */
-    private float[] conditionsFor(int cellX, int cellZ) {
+    private byte[] conditionsFor(int cellX, int cellZ) {
         int p = PIXELS * PIXELS;
-        float[] out = new float[NpuClient.COND_CHANNELS * p];
+        byte[] out = new byte[NpuClient.COND_BYTES * p];
         // 4 方块分辨率的群系层，直接对应 64x64 像素。
         Biome[] biomes = world.getBiomeProvider().getBiomesForGeneration(
                 new Biome[p], cellX * (CELL_BLOCKS / 4), cellZ * (CELL_BLOCKS / 4),
@@ -476,15 +476,20 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         BlockPos reference = new BlockPos(0, 64, 0);
         for (int i = 0; i < p; i++) {
             Biome biome = biomes[i];
-            int group = biomeGroup(Biome.getIdForBiome(biome));
-            out[group * p + i] = 1f;
-            out[10 * p + i] = biome.getTemperature(reference) / 2f;
-            out[11 * p + i] = biome.getRainfall();
-            out[12 * p + i] = biome.getBaseHeight();
-            out[13 * p + i] = biome.getHeightVariation() / 0.5f;
-            out[14 * p + i] = biome.canRain() ? 1f : 0f;
+            out[i] = (byte) biomeGroup(Biome.getIdForBiome(biome));
+            out[p + i] = q01(biome.getTemperature(reference) / 2f);
+            out[2 * p + i] = q01(biome.getRainfall());
+            out[3 * p + i] = q01((biome.getBaseHeight() + 1f) / 2f);
+            out[4 * p + i] = q01(biome.getHeightVariation() / 0.5f);
+            out[5 * p + i] = (byte) (biome.canRain() ? 255 : 0);
         }
         return out;
+    }
+
+    private static byte q01(float v) {
+        if (v <= 0f) return 0;
+        if (v >= 1f) return (byte) 255;
+        return (byte) Math.round(v * 255f);
     }
 
     private static int biomeGroup(int id) {

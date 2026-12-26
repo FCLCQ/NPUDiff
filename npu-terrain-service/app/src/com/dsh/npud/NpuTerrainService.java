@@ -44,9 +44,10 @@ public final class NpuTerrainService extends Service {
     static final int PORT = 18473;
     static final int SZ = 64;
     static final int COND_CHANNELS = 15;
+    static final int COND_BYTES = 6;
     private static final String TAG = "NPUD";
     private static final String CHANNEL = "npud";
-    private static final byte[] MAGIC = {'N', 'P', 'D', '3'};
+    private static final byte[] MAGIC = {'N', 'P', 'D', '4'};
     private static final byte[] STATS_MAGIC = {'N', 'P', 'S', '1'};
 
     // 给应用内 NPU 监控读取的推理统计，跨 Activity 与 Service 同进程共享。
@@ -285,11 +286,20 @@ public final class NpuTerrainService extends Service {
         int steps = bb.getInt();
         long seed = bb.getLong();
         steps = Math.max(4, Math.min(128, steps));
-        byte[] condBytes = new byte[COND_CHANNELS * SZ * SZ * 4];
-        in.readFully(condBytes);
-        ByteBuffer cb = ByteBuffer.wrap(condBytes).order(ByteOrder.LITTLE_ENDIAN);
-        float[] cond = new float[COND_CHANNELS * SZ * SZ];
-        for (int i = 0; i < cond.length; i++) cond[i] = cb.getFloat();
+        int p = SZ * SZ;
+        byte[] packed = new byte[COND_BYTES * p];
+        in.readFully(packed);
+        float[] cond = new float[COND_CHANNELS * p];
+        for (int i = 0; i < p; i++) {
+            int g = packed[i] & 0xff;
+            if (g > 9) g = 2;
+            cond[g * p + i] = 1f;
+            cond[10 * p + i] = (packed[p + i] & 0xff) / 255f * 2f;
+            cond[11 * p + i] = (packed[2 * p + i] & 0xff) / 255f;
+            cond[12 * p + i] = (packed[3 * p + i] & 0xff) / 255f * 2f - 1f;
+            cond[13 * p + i] = (packed[4 * p + i] & 0xff) / 255f * 0.5f;
+            cond[14 * p + i] = (packed[5 * p + i] & 0xff) != 0 ? 1f : 0f;
+        }
         long t0 = System.nanoTime();
         try {
             float[] x = NativeDiffusion.diffuse(seed, steps, cond);

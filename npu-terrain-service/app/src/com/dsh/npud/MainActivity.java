@@ -39,8 +39,9 @@ public final class MainActivity extends Activity {
     private static final int SZ = 64;
     private static final int DISP = 512;
     private static final int PORT = NpuTerrainService.PORT;
-    private static final byte[] MAGIC = {'N', 'P', 'D', '3'};
+    private static final byte[] MAGIC = {'N', 'P', 'D', '4'};
     private static final int COND_CHANNELS = 15;
+    private static final int COND_BYTES = 6;
 
     private TextView status;
     private TextView monitor;
@@ -205,26 +206,26 @@ public final class MainActivity extends Activity {
         append("self-test failed: " + last);
     }
 
-    private static float[] selfTestConditions() {
-        // 64x64 采样：左侧海洋、窄沙滩、右侧平原；15 通道与模组一致。
+    private static byte[] selfTestConditions() {
+        // 64x64 采样：左侧海洋、窄沙滩、右侧平原；6 字节压缩条件。
         int p = SZ * SZ;
-        float[] c = new float[COND_CHANNELS * p];
+        byte[] c = new byte[COND_BYTES * p];
         for (int z = 0; z < SZ; z++) {
             for (int x = 0; x < SZ; x++) {
                 int i = z * SZ + x;
                 int g = x < 16 ? 0 : (x < 22 ? 1 : 2);
-                c[g * p + i] = 1f;
-                c[10 * p + i] = g == 0 ? 0.25f : 0.4f;
-                c[11 * p + i] = g == 0 ? 0.5f : 0.4f;
-                c[12 * p + i] = g == 0 ? -1f : 0.125f;
-                c[13 * p + i] = g == 0 ? 0.2f : 0.1f;
-                c[14 * p + i] = 1f;
+                c[i] = (byte) g;
+                c[p + i] = (byte) Math.round((g == 0 ? 0.25f : 0.4f) * 255f);
+                c[2 * p + i] = (byte) Math.round((g == 0 ? 0.5f : 0.4f) * 255f);
+                c[3 * p + i] = (byte) Math.round(((g == 0 ? -1f : 0.125f) + 1f) / 2f * 255f);
+                c[4 * p + i] = (byte) Math.round((g == 0 ? 0.2f : 0.1f) / 0.5f * 255f);
+                c[5 * p + i] = (byte) 255;
             }
         }
         return c;
     }
 
-    private static float[] request(long seed, int steps, float[] cond) throws Exception {
+    private static float[] request(long seed, int steps, byte[] cond) throws Exception {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress("127.0.0.1", PORT), 500);
             s.setSoTimeout(30000);
@@ -232,11 +233,9 @@ public final class MainActivity extends Activity {
             req.put(MAGIC);
             req.putInt(steps);
             req.putLong(seed);
-            ByteBuffer cb = ByteBuffer.allocate(cond.length * 4).order(ByteOrder.LITTLE_ENDIAN);
-            cb.asFloatBuffer().put(cond);
             OutputStream out = new BufferedOutputStream(s.getOutputStream());
             out.write(req.array());
-            out.write(cb.array());
+            out.write(cond);
             out.flush();
             DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
             ByteBuffer head = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
