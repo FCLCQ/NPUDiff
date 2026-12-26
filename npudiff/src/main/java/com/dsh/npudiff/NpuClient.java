@@ -15,14 +15,15 @@ import java.nio.charset.StandardCharsets;
 public final class NpuClient {
     public static final int PORT = 18473;
     public static final int SIZE = 64;
-    private static final byte[] MAGIC = {'N', 'P', 'D', '3'};
+    private static final byte[] MAGIC = {'N', 'P', 'D', '4'};
+    public static final int COND_BYTES = 6;
     public static final int COND_CHANNELS = 15;
     private static final byte[] STATS_MAGIC = {'N', 'P', 'S', '1'};
 
     private NpuClient() {
     }
 
-    public static synchronized float[] request(long seed, int steps, float[] cond) throws IOException {
+    public static synchronized float[] request(long seed, int steps, byte[] cond) throws IOException {
         steps = Math.max(4, Math.min(128, steps));
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1", PORT), 500);
@@ -31,14 +32,12 @@ public final class NpuClient {
             req.put(MAGIC);
             req.putInt(steps);
             req.putLong(seed);
-            if (cond == null || cond.length != COND_CHANNELS * SIZE * SIZE) {
+            if (cond == null || cond.length != COND_BYTES * SIZE * SIZE) {
                 throw new IOException("bad condition length");
             }
-            ByteBuffer cb = ByteBuffer.allocate(cond.length * 4).order(ByteOrder.LITTLE_ENDIAN);
-            cb.asFloatBuffer().put(cond);
             OutputStream out = new BufferedOutputStream(socket.getOutputStream());
             out.write(req.array());
-            out.write(cb.array());
+            out.write(cond);
             out.flush();
 
             DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));

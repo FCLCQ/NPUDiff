@@ -32,15 +32,14 @@ public final class NpuCommand extends CommandBase {
         long t0 = System.nanoTime();
         try {
             int p = NpuClient.SIZE * NpuClient.SIZE;
-            float[] cond = new float[NpuClient.COND_CHANNELS * p];
-            java.util.Arrays.fill(cond, 0, p, 0f);
+            byte[] cond = new byte[NpuClient.COND_BYTES * p];
             for (int i = 0; i < p; i++) {
-                cond[2 * p + i] = 1f;      // 平原类别
-                cond[10 * p + i] = 0.4f;   // temperature / 2
-                cond[11 * p + i] = 0.4f;   // rainfall
-                cond[12 * p + i] = 0.125f; // baseHeight
-                cond[13 * p + i] = 0.1f;   // heightVariation / 0.5
-                cond[14 * p + i] = 1f;     // canRain
+                cond[i] = 2;                    // 平原类别
+                cond[p + i] = (byte) 102;       // temperature / 2 = 0.4
+                cond[2 * p + i] = (byte) 102;   // rainfall = 0.4
+                cond[3 * p + i] = (byte) 143;   // (baseHeight + 1) / 2 = 0.5625
+                cond[4 * p + i] = (byte) 26;    // heightVariation / 0.5 = 0.1
+                cond[5 * p + i] = (byte) 255;   // canRain
             }
             float[] h = NpuClient.request(42L, 16, cond);
             long ms = (System.nanoTime() - t0) / 1000000L;

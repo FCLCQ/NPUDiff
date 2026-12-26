@@ -47,8 +47,7 @@ public final class NpuChunkGenerator implements IChunkGenerator {
     private static final int PIXEL_BLOCKS = 4;
     private static final int CELL_BLOCKS = PIXELS * PIXEL_BLOCKS;
     private static final int SEA_LEVEL = 63;
-    private static final float HEIGHT_BASE = 72f;
-    private static final float HEIGHT_AMP = 25f;
+    // 归一化参数在 assets/npudiff/heightmap.properties，与训练端共用（见 HeightMap）。
     private static final int STEPS = 16;
     private static final int STONE_LIMIT = 86;
     private static final int TREE_LIMIT = 84;
@@ -404,9 +403,8 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         float a = heights[z0 * PIXELS + x0] * (1 - tx) + heights[z0 * PIXELS + x1] * tx;
         float b = heights[z1 * PIXELS + x0] * (1 - tx) + heights[z1 * PIXELS + x1] * tx;
         float h = a * (1 - tz) + b * tz;
-        if (h > 1.25f) h = 1.25f;
-        if (h < -1.25f) h = -1.25f;
-        return HEIGHT_BASE + h * HEIGHT_AMP;
+        // 服务端已经在采样图里完成 softknee 反解，这里拿到的是方块高度。
+        return h;
     }
 
     private static float[] smooth(float[] src) {
@@ -446,7 +444,9 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         float[] result = null;
         if (now >= retryAfter) {
             try {
-                result = smooth(NpuClient.request(seedFor(cellX, cellZ), STEPS, conditionsFor(cellX, cellZ)));
+                float[] raw = NpuClient.request(seedFor(cellX, cellZ), STEPS, conditionsFor(cellX, cellZ));
+                // 训练目标本身已经平滑过（dataset64.norm_heights），再平滑一次会多糊一层。
+                result = HeightMap.SMOOTH_OUTPUT > 0 ? smooth(raw) : raw;
             } catch (Throwable t) {
                 retryAfter = now + CACHE_TIME;
                 warn(t, now);
@@ -466,9 +466,9 @@ public final class NpuChunkGenerator implements IChunkGenerator {
      * 0..9 群系类别 one-hot；10 temperature/2；11 rainfall；12 baseHeight；
      * 13 heightVariation/0.5；14 canRain。温度取固定参考点，训练表也按同一点导出。
      */
-    private float[] conditionsFor(int cellX, int cellZ) {
+    private byte[] conditionsFor(int cellX, int cellZ) {
         int p = PIXELS * PIXELS;
-        float[] out = new float[NpuClient.COND_CHANNELS * p];
+        byte[] out = new byte[NpuClient.COND_BYTES * p];
         // 4 方块分辨率的群系层，直接对应 64x64 像素。
         Biome[] biomes = world.getBiomeProvider().getBiomesForGeneration(
                 new Biome[p], cellX * (CELL_BLOCKS / 4), cellZ * (CELL_BLOCKS / 4),
@@ -476,15 +476,20 @@ public final class NpuChunkGenerator implements IChunkGenerator {
         BlockPos reference = new BlockPos(0, 64, 0);
         for (int i = 0; i < p; i++) {
             Biome biome = biomes[i];
-            int group = biomeGroup(Biome.getIdForBiome(biome));
-            out[group * p + i] = 1f;
-            out[10 * p + i] = biome.getTemperature(reference) / 2f;
-            out[11 * p + i] = biome.getRainfall();
-            out[12 * p + i] = biome.getBaseHeight();
-            out[13 * p + i] = biome.getHeightVariation() / 0.5f;
-            out[14 * p + i] = biome.canRain() ? 1f : 0f;
+            out[i] = (byte) biomeGroup(Biome.getIdForBiome(biome));
+            out[p + i] = q01(biome.getTemperature(reference) / 2f);
+            out[2 * p + i] = q01(biome.getRainfall());
+            out[3 * p + i] = q01((biome.getBaseHeight() + 1f) / 2f);
+            out[4 * p + i] = q01(biome.getHeightVariation() / 0.5f);
+            out[5 * p + i] = (byte) (biome.canRain() ? 255 : 0);
         }
         return out;
+    }
+
+    private static byte q01(float v) {
+        if (v <= 0f) return 0;
+        if (v >= 1f) return (byte) 255;
+        return (byte) Math.round(v * 255f);
     }
 
     private static int biomeGroup(int id) {

@@ -134,6 +134,23 @@ fn run_step(session: &mut Session, x: &[f32], cond: &[f32], t: f32) -> Result<Ve
     Ok(data.to_vec())
 }
 
+fn run_sampler(session: &mut Session, x: &[f32], cond: &[f32]) -> Result<Vec<f32>, String> {
+    let inp = Tensor::from_array((vec![1usize, 1, SZ, SZ], x.to_vec()))
+        .map_err(|e| format!("noise tensor: {e}"))?;
+    let cnd = Tensor::from_array((vec![1usize, COND, SZ, SZ], cond.to_vec()))
+        .map_err(|e| format!("cond tensor: {e}"))?;
+    let outputs = session
+        .run(ort::inputs!["noise" => &inp, "cond" => &cnd])
+        .map_err(|e| format!("run sampler: {e}"))?;
+    let (_shape, data) = outputs[0]
+        .try_extract_tensor::<f32>()
+        .map_err(|e| format!("extract sampler: {e}"))?;
+    if data.len() != P {
+        return Err(format!("unexpected sampler output len {}", data.len()));
+    }
+    Ok(data.to_vec())
+}
+
 fn init_impl(lib_dir: &str, model_path: &str) -> Result<Worker, String> {
     let env = open_env(lib_dir)?;
     let t0 = std::time::Instant::now();
@@ -143,7 +160,7 @@ fn init_impl(lib_dir: &str, model_path: &str) -> Result<Worker, String> {
     let mut cond = vec![0.0f32; COND * P];
     for i in 0..P { cond[2 * P + i] = 1.0; }
     let w0 = std::time::Instant::now();
-    let _ = run_step(&mut session, &x, &cond, 0.0)?;
+    let _ = run_sampler(&mut session, &x, &cond)?;
     let warmup_ms = w0.elapsed().as_secs_f64() * 1000.0;
     Ok(Worker {
         session: Mutex::new(session),
@@ -170,23 +187,12 @@ fn diffuse_impl(seed: u64, steps: usize, cond: &[f32]) -> Result<Vec<f32>, Strin
         .session
         .lock()
         .map_err(|_| "session mutex poisoned".to_string())?;
-    let mut x = gaussian(seed);
-    let dt = 1.0f32 / steps as f32;
-    // Heun 二阶：用 t 的斜率预测 x_pred，再用 t+dt 的斜率平均。
-    // 每一步两次模型评估；生成端把步数从 32 降到 16，总评估数不变。
-    for s in 0..steps {
-        let t = s as f32 * dt;
-        let v1 = run_step(&mut session, &x, cond, t)?;
-        let mut x_pred = x.clone();
-        for i in 0..P {
-            x_pred[i] += dt * v1[i];
-        }
-        let v2 = run_step(&mut session, &x_pred, cond, (s + 1) as f32 * dt)?;
-        for i in 0..P {
-            x[i] += 0.5f32 * dt * (v1[i] + v2[i]);
-        }
+    if steps != 16 {
+        return Err(format!("fused sampler graph is fixed at 16 Heun steps, got {steps}"));
     }
-    Ok(x)
+    let x = gaussian(seed);
+    // 16 步 Heun 已经展开进 diff_terrain.onnx，一次 session.run 完成整个采样。
+    run_sampler(&mut session, &x, cond)
 }
 
 fn get_str(env: &mut JNIEnv, j: &JString) -> String {
